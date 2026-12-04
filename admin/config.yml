@@ -1,0 +1,300 @@
+# Espace d'administration du site (Sveltia CMS) : https://<site>/admin/
+# Chaque « Enregistrer » crée un commit sur GitHub ; le site est republié en 1 à 2 minutes
+# (GitHub Pages via .github/workflows/github-pages.yml, et Cloudflare Workers).
+# Référence : https://sveltiacms.app/docs
+
+backend:
+  name: github
+  repo: little-unicornn/vitrine # à ajuster si le dépôt GitHub porte un autre nom
+  branch: main
+  commit_messages:
+    create: 'contenu: ajoute {{collection}} « {{slug}} »'
+    update: 'contenu: modifie {{collection}} « {{slug}} »'
+    delete: 'contenu: supprime {{collection}} « {{slug}} »'
+    uploadMedia: 'médias: ajoute {{path}}'
+    deleteMedia: 'médias: supprime {{path}}'
+
+app_title: Mon site · administration
+site_url: https://tomlefrancois.github.io
+
+# Les photos sont rangées dans le dossier de chaque fiche (media_folder: '' sur chaque collection).
+# Ce dossier global ne sert que de repli.
+media_folder: src/content/medias
+public_folder: /src/content/medias
+media_libraries:
+  default:
+    config:
+      # 8 Mo max par fichier ; les vidéos passent plutôt par un lien YouTube.
+      max_file_size: 8388608
+      slugify_filename: true
+      # Toute photo envoyée est convertie en WebP, réduite à 2400 px et débarrassée de ses
+      # métadonnées (EXIF, position GPS) dans le navigateur, avant de partir sur GitHub.
+      transformations:
+        raster_image:
+          format: webp
+          quality: 85
+          width: 2400
+          height: 2400
+
+i18n:
+  structure: multiple_files # <dossier>/index.fr.md + <dossier>/index.en.md
+  locales: [fr, en]
+  default_locale: fr
+
+collections:
+  # ------------------------------------------------------------------ Profil
+  - name: profil
+    label: Profil
+    icon: person
+    i18n: true
+    files:
+      - name: profil
+        label: Mon profil
+        file: src/content/profil/index.{{locale}}.md
+        format: frontmatter
+        i18n: true
+        media_folder: ''
+        public_folder: ''
+        preview_path: /
+        fields:
+          - { name: nom, label: Nom, widget: string, i18n: duplicate }
+          - { name: titre, label: Titre, widget: string, i18n: true, hint: 'Ton titre, comme sur LinkedIn. Les parties séparées par « | » s’affichent en étiquettes.' }
+          - { name: localisation, label: Localisation, widget: string, required: false, i18n: true }
+          - { name: photo, label: Photo de profil, widget: image, required: false, i18n: duplicate }
+          - name: body
+            label: Présentation
+            widget: markdown
+            i18n: true
+            hint: Quelques paragraphes sur toi, affichés sur la page d'accueil.
+          - name: liens
+            label: Liens
+            label_singular: lien
+            widget: list
+            required: false
+            i18n: true
+            summary: '{{libelle}}'
+            fields:
+              - { name: libelle, label: Libellé, widget: string, i18n: true }
+              - { name: url, label: Adresse, widget: string, i18n: duplicate, pattern: ['^https?://', 'Adresse complète, commençant par https://'] }
+          - name: chiffres
+            label: Chiffres clés
+            label_singular: chiffre
+            widget: list
+            required: false
+            i18n: true
+            max: 4
+            hint: Affichés en grand sous ton nom, sur la page d'accueil (4 au maximum).
+            summary: '{{valeur}} {{libelle}}'
+            fields:
+              - { name: valeur, label: Chiffre, widget: string, i18n: true, hint: 'Ex. : 400, 9 400, 15 à 53 %' }
+              - { name: libelle, label: Légende, widget: string, i18n: true, hint: 'Ex. : machines suivies en temps réel' }
+          - { name: chiffresSource, label: Source des chiffres clés, widget: string, required: false, i18n: true, hint: "Affichée au-dessus des chiffres. Ex. : Plateforme YIELD · Aptar Pharma" }
+          - name: competences
+            label: Compétences
+            label_singular: groupe de compétences
+            widget: list
+            required: false
+            i18n: true
+            summary: '{{groupe}}'
+            fields:
+              - { name: groupe, label: Groupe, widget: string, i18n: true, hint: 'Ex. : Logiciel, Mécanique, Cuisine…' }
+              - { name: elements, label: Compétences, widget: list, i18n: true, hint: 'Une compétence par ligne.' }
+          - name: langues
+            label: Langues
+            label_singular: langue
+            widget: list
+            required: false
+            i18n: true
+            summary: '{{langue}} · {{niveau}}'
+            fields:
+              - { name: langue, label: Langue, widget: string, i18n: true }
+              - { name: niveau, label: Niveau, widget: string, required: false, i18n: true, hint: 'Ex. : courant, professionnel, notions.' }
+
+  # ------------------------------------------------------------------ Expériences
+  - name: experiences
+    label: Expériences
+    label_singular: expérience
+    icon: work
+    folder: src/content/experiences
+    path: '{{slug}}/index'
+    format: frontmatter
+    extension: md
+    create: true
+    i18n: true
+    slug: '{{organisation}}-{{poste}}'
+    media_folder: ''
+    public_folder: ''
+    summary: '{{poste}} · {{organisation}} · {{periode.debut}}{{publie | ternary("", " · brouillon")}}'
+    sortable_fields:
+      default: { field: periode.debut, direction: descending }
+      fields: [periode.debut, poste, organisation]
+    view_groups:
+      - { field: type, label: Type }
+    preview_path: '/parcours/#{{slug}}'
+    fields:
+      - { name: poste, label: Poste, widget: string, i18n: true }
+      - { name: organisation, label: Entreprise / organisation, widget: string, i18n: duplicate }
+      - name: type
+        label: Type
+        widget: select
+        i18n: duplicate
+        default: emploi
+        hint: Bénévolat et Association apparaissent dans « Engagements ».
+        options:
+          - { label: Emploi, value: emploi }
+          - { label: Apprentissage, value: apprentissage }
+          - { label: Stage, value: stage }
+          - { label: Mission / intérim, value: interim }
+          - { label: Bénévolat, value: benevolat }
+          - { label: Association, value: association }
+      - { name: lieu, label: Lieu, widget: string, required: false, i18n: true }
+      - &periode
+        name: periode
+        label: Période
+        widget: object
+        i18n: duplicate
+        fields:
+          - { name: debut, label: Début (AAAA-MM), widget: string, pattern: ['^\d{4}-(0[1-9]|1[0-2])$', 'Format AAAA-MM, ex. 2024-03'] }
+          - { name: fin, label: Fin (AAAA-MM), widget: string, required: false, hint: 'Laisser vide si c’est en cours.', pattern: ['^(\d{4}-(0[1-9]|1[0-2]))?$', 'Format AAAA-MM, ex. 2024-03'] }
+      - { name: body, label: Description, widget: markdown, required: false, i18n: true, hint: 'Missions, réalisations, chiffres. Les titres « ### » servent à regrouper.' }
+      - { name: competences, label: Compétences, widget: list, required: false, i18n: true }
+      - &publie { name: publie, label: Publié, widget: boolean, default: true, i18n: duplicate, hint: 'Décoché : brouillon, invisible sur le site.' }
+
+  # ------------------------------------------------------------------ Formation
+  - name: formations
+    label: Formation
+    label_singular: formation
+    icon: school
+    folder: src/content/formations
+    path: '{{slug}}/index'
+    format: frontmatter
+    extension: md
+    create: true
+    i18n: true
+    slug: '{{ecole}}'
+    media_folder: ''
+    public_folder: ''
+    summary: '{{diplome}} · {{ecole}}'
+    sortable_fields:
+      default: { field: periode.debut, direction: descending }
+      fields: [periode.debut, ecole]
+    preview_path: '/parcours/#formation'
+    fields:
+      - { name: ecole, label: École, widget: string, i18n: duplicate }
+      - { name: diplome, label: Diplôme, widget: string, i18n: true }
+      - { name: domaine, label: Domaine, widget: string, required: false, i18n: true }
+      - { name: niveau, label: Niveau / type de diplôme, widget: string, required: false, i18n: true }
+      - *periode
+      - { name: body, label: Détails, widget: markdown, required: false, i18n: true }
+      - *publie
+
+  # ------------------------------------------------------------------ Activités
+  - name: categories
+    label: Activités
+    label_singular: activité
+    description: Les grandes rubriques de tes réalisations (mécanique, cuisine…). Une activité = une page.
+    icon: category
+    folder: src/content/categories
+    path: '{{slug}}/index'
+    format: frontmatter
+    extension: md
+    create: true
+    i18n: true
+    slug: '{{nom}}'
+    media_folder: ''
+    public_folder: ''
+    summary: '{{nom}}'
+    sortable_fields:
+      default: { field: ordre, direction: ascending }
+      fields: [ordre, nom]
+    preview_path: '/activites/{{slug}}/'
+    fields:
+      - { name: nom, label: Nom, widget: string, i18n: true }
+      - { name: description, label: Description courte, widget: string, required: false, i18n: true }
+      - { name: couverture, label: Image de couverture, widget: image, required: false, i18n: duplicate }
+      - { name: ordre, label: Ordre d'affichage, widget: number, value_type: int, default: 10, i18n: duplicate, hint: 'Les plus petits en premier.' }
+      - { name: body, label: Texte de la page, widget: markdown, required: false, i18n: true }
+      - *publie
+
+  # ------------------------------------------------------------------ Réalisations
+  - name: projets
+    label: Réalisations
+    label_singular: réalisation
+    description: Un projet, un plat, une pièce, une machine… avec photos et vidéos.
+    icon: photo_library
+    folder: src/content/projets
+    path: '{{slug}}/index'
+    format: frontmatter
+    extension: md
+    create: true
+    i18n: true
+    slug: '{{titre}}'
+    media_folder: ''
+    public_folder: ''
+    thumbnail: couverture
+    summary: '{{titre}}{{publie | ternary("", " · brouillon")}}'
+    sortable_fields:
+      default: { field: periode.debut, direction: descending }
+      fields: [periode.debut, titre]
+    view_groups:
+      - { field: categorie, label: Activité }
+    preview_path: '/projets/{{slug}}/'
+    fields:
+      - { name: titre, label: Titre, widget: string, i18n: true }
+      - { name: resume, label: Résumé, widget: text, i18n: true, hint: 'Une ou deux phrases, affichées sur la carte.' }
+      - name: categorie
+        label: Activité
+        widget: relation
+        collection: categories
+        value_field: '{{slug}}'
+        search_fields: [nom]
+        display_fields: [nom]
+        i18n: duplicate
+      - { name: couverture, label: Photo de couverture, widget: image, required: false, i18n: duplicate }
+      - *periode
+      - { name: quand, label: Dates (texte libre), widget: string, required: false, i18n: true, hint: 'Optionnel : remplace la période affichée, ex. « Ces deux dernières années ».' }
+      - { name: body, label: Récit, widget: markdown, required: false, i18n: true, hint: 'Contexte, ce que tu as fait, le résultat.' }
+      - name: galerie
+        label: Photos
+        label_singular: photo
+        widget: list
+        required: false
+        i18n: true
+        summary: '{{legende}}'
+        fields:
+          - { name: src, label: Photo, widget: image, i18n: duplicate }
+          - { name: legende, label: Légende, widget: string, required: false, i18n: true }
+      - name: videos
+        label: Vidéos
+        label_singular: vidéo
+        widget: list
+        required: false
+        i18n: true
+        summary: '{{legende}}'
+        fields:
+          - { name: lien, label: Lien YouTube ou Vimeo, widget: string, i18n: duplicate, hint: 'Mets la vidéo sur YouTube en « non répertoriée » et colle son lien ici.', pattern: ['^https?://', 'Adresse complète, commençant par https://'] }
+          - { name: legende, label: Légende, widget: string, required: false, i18n: true }
+      - { name: role, label: Mon rôle, widget: string, required: false, i18n: true }
+      - { name: contexte, label: Contexte, widget: string, required: false, i18n: true, hint: 'Employeur, association, perso…' }
+      - { name: competences, label: Compétences, widget: list, required: false, i18n: true }
+      - name: liens
+        label: Liens
+        label_singular: lien
+        widget: list
+        required: false
+        i18n: true
+        summary: '{{libelle}}'
+        fields:
+          - { name: libelle, label: Libellé, widget: string, i18n: true }
+          - { name: url, label: Adresse, widget: string, i18n: duplicate, pattern: ['^https?://', 'Adresse complète, commençant par https://'] }
+      - name: experience
+        label: Expérience liée
+        widget: relation
+        required: false
+        collection: experiences
+        value_field: '{{slug}}'
+        search_fields: [poste, organisation]
+        display_fields: ['{{poste}} · {{organisation}}']
+        i18n: duplicate
+      - { name: en_avant, label: Mettre en avant, widget: boolean, default: false, i18n: duplicate, hint: 'Affichée en premier sur l’accueil et dans les listes. L’accueil en montre 3.' }
+      - { name: publie, label: Publié, widget: boolean, default: false, i18n: duplicate, hint: 'Coche quand la fiche est prête à être en ligne.' }
